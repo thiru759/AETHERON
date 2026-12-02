@@ -68,6 +68,8 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [showPricing, setShowPricing] = useState(false);
+  const [subscriptionPlan, setSubscriptionPlan] = useState("free");
+  const [subscriptionLoading, setSubscriptionLoading] = useState(false);
 
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
@@ -99,6 +101,73 @@ function App() {
 
     return () => data.subscription.unsubscribe();
   }, []);
+
+  // Load the signed-in user's subscription. New accounts default to Free.
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadSubscription() {
+      if (!user || !supabase) {
+        setSubscriptionPlan("free");
+        return;
+      }
+
+      setSubscriptionLoading(true);
+
+      try {
+        const { data, error } = await supabase
+          .from("user_subscriptions")
+          .select("plan, status")
+          .eq("user_id", user.id)
+          .maybeSingle();
+
+        if (error) throw error;
+
+        if (data) {
+          if (!cancelled) {
+            setSubscriptionPlan(
+              data.status === "active" ? data.plan : "free"
+            );
+          }
+        } else {
+          // RLS permits a user to insert only their own Free subscription.
+          const { data: created, error: insertError } = await supabase
+            .from("user_subscriptions")
+            .insert({
+              user_id: user.id,
+              plan: "free",
+              status: "active"
+            })
+            .select("plan, status")
+            .single();
+
+          if (insertError) throw insertError;
+
+          if (!cancelled) {
+            setSubscriptionPlan(
+              created.status === "active" ? created.plan : "free"
+            );
+          }
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setSubscriptionPlan("free");
+          setNotice(
+            "Could not load your subscription: " +
+            (error.message || "Please check the Supabase table and policies.")
+          );
+        }
+      } finally {
+        if (!cancelled) setSubscriptionLoading(false);
+      }
+    }
+
+    loadSubscription();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   // Load chat history
   useEffect(() => {
@@ -480,6 +549,9 @@ function App() {
 
                 <p style={{ margin: 0, opacity: 0.7, fontSize: 14 }}>
                   Start free and upgrade when you need more.
+                  <span style={{ display: "block", marginTop: 7, color: "#8ccead", fontWeight: 700 }}>
+                    Current plan: {subscriptionLoading ? "Loading..." : subscriptionPlan.toUpperCase()}
+                  </span>
                 </p>
               </div>
 
@@ -516,7 +588,9 @@ function App() {
                     "Standard response access",
                     "Basic chat history"
                   ],
-                  action: "Current preview plan",
+                  action: subscriptionPlan === "free"
+                    ? "Your current plan"
+                    : "Available plan",
                   featured: false
                 },
                 {
@@ -737,7 +811,11 @@ function App() {
 
           <div className="profile-info">
             <strong>{displayName}</strong>
-            <span>Signed in</span>
+            <span>
+              {subscriptionLoading
+                ? "Loading plan..."
+                : `${subscriptionPlan.charAt(0).toUpperCase()}${subscriptionPlan.slice(1)} plan`}
+            </span>
           </div>
 
           <button
