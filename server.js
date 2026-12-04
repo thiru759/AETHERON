@@ -204,6 +204,136 @@ async function requireUser(req, res, next) {
   }
 }
 
+// ==========================================
+// AETHERON SUBSCRIPTION SYSTEM
+// ==========================================
+
+// Subscription plans
+const SUBSCRIPTION_PLANS = {
+  free: {
+    name: "Free",
+    price: 0,
+    currency: "INR"
+  },
+  pro: {
+    name: "Pro",
+    price: 0, // Configure actual price later
+    currency: "INR"
+  },
+  ultra: {
+    name: "Ultra",
+    price: 0, // Configure actual price later
+    currency: "INR"
+  }
+};
+
+// Get or create the user's subscription
+async function getUserSubscription(userId) {
+  const { data: existing, error: readError } = await supabase
+    .from("user_subscriptions")
+    .select("user_id, plan, status, created_at")
+    .eq("user_id", userId)
+    .maybeSingle();
+
+  if (readError) throw readError;
+
+  if (existing) return existing;
+
+  // New users start with FREE
+  const { error: insertError } = await supabase
+    .from("user_subscriptions")
+    .insert({
+      user_id: userId,
+      plan: "free",
+      status: "active"
+    });
+
+  if (insertError && insertError.code !== "23505") {
+    throw insertError;
+  }
+
+  // Read again, including when another request created it first
+  const { data, error } = await supabase
+    .from("user_subscriptions")
+    .select("user_id, plan, status, created_at")
+    .eq("user_id", userId)
+    .single();
+
+  if (error) throw error;
+
+  return data;
+}
+
+// Retrieve current subscription
+app.get("/api/subscription", requireUser, async (req, res) => {
+  try {
+    const subscription = await getUserSubscription(req.user.id);
+
+    res.json({
+      success: true,
+      subscription,
+      planDetails: SUBSCRIPTION_PLANS[subscription.plan]
+    });
+  } catch (error) {
+    console.error("Subscription retrieval failed:", error.message);
+
+    res.status(500).json({
+      success: false,
+      error: "Could not retrieve subscription."
+    });
+  }
+});
+
+// Subscription feature access middleware
+function requirePlan(...allowedPlans) {
+  return async (req, res, next) => {
+    try {
+      const subscription = await getUserSubscription(req.user.id);
+
+      if (
+        subscription.status !== "active" ||
+        !allowedPlans.includes(subscription.plan)
+      ) {
+        return res.status(403).json({
+          success: false,
+          error: "Your current plan does not include this feature.",
+          currentPlan: subscription.plan,
+          requiredPlans: allowedPlans
+        });
+      }
+
+      req.subscription = subscription;
+      next();
+    } catch (error) {
+      console.error("Plan validation failed:", error.message);
+
+      res.status(500).json({
+        success: false,
+        error: "Could not verify your subscription."
+      });
+    }
+  };
+}
+
+// Subscription system health check
+app.get("/api/subscription/health", requireUser, async (req, res) => {
+  try {
+    const subscription = await getUserSubscription(req.user.id);
+
+    res.json({
+      success: true,
+      subscriptionSystem: "active",
+      currentPlan: subscription.plan,
+      status: subscription.status
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      error: "Subscription system check failed."
+    });
+  }
+});
+
 // Backend health check
 app.get("/api/health", (_req, res) => {
   res.json({
