@@ -217,12 +217,12 @@ const SUBSCRIPTION_PLANS = {
   },
   pro: {
     name: "Pro",
-    price: 0, // Configure actual price later
+    price: 199,
     currency: "INR"
   },
   ultra: {
     name: "Ultra",
-    price: 0, // Configure actual price later
+    price: 399,
     currency: "INR"
   }
 };
