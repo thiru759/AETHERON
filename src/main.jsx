@@ -105,9 +105,9 @@ function App() {
   const [voiceNotice, setVoiceNotice] = useState("");
 
   const recognitionRef = useRef(null);
-  const bottomRef = useRef(null);
-  const textareaRef = useRef(null);
-
+const voiceTranscriptRef = useRef("");
+const bottomRef = useRef(null);
+const textareaRef = useRef(null);
   const activeChat =
     chats.find(chat => chat.id === activeId) || chats[0];
 
@@ -514,83 +514,94 @@ function App() {
     );
   }
 
-  function toggleListening() {
-    const SpeechRecognition =
-      window.SpeechRecognition ||
-      window.webkitSpeechRecognition;
+  
+function toggleListening() {
+  const SpeechRecognition =
+    window.SpeechRecognition ||
+    window.webkitSpeechRecognition;
 
-    if (!SpeechRecognition) {
-      setVoiceNotice(
-        "Speech recognition is not supported in this browser. Try the latest Chrome or Edge."
-      );
-      return;
-    }
-
-    if (isListening) {
-      recognitionRef.current?.stop();
-      setIsListening(false);
-      return;
-    }
-
-    const recognition = new SpeechRecognition();
-
-    recognition.lang = voiceLanguage;
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-
-    recognitionRef.current = recognition;
-
-    recognition.onstart = () => {
-      setIsListening(true);
-
-      setVoiceNotice(
-        voiceLanguage === "ta-IN"
-          ? "கேட்கிறது... இப்போது பேசுங்கள்."
-          : "Listening... Speak now."
-      );
-    };
-
-    recognition.onresult = event => {
-      let transcript = "";
-
-      for (
-        let i = event.resultIndex;
-        i < event.results.length;
-        i += 1
-      ) {
-        transcript +=
-          event.results[i][0].transcript;
-      }
-
-      setInput(transcript);
-    };
-
-    recognition.onerror = event => {
-      setVoiceNotice(
-        event.error === "not-allowed"
-          ? "Microphone permission was blocked. Allow microphone access in your browser."
-          : "Voice input error: " + event.error
-      );
-
-      setIsListening(false);
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-      textareaRef.current?.focus();
-    };
-
-    try {
-      recognition.start();
-    } catch {
-      setIsListening(false);
-
-      setVoiceNotice(
-        "Could not start the microphone. Please try again."
-      );
-    }
+  if (!SpeechRecognition) {
+    setVoiceNotice(
+      "Speech recognition is not supported. Try Chrome or Edge."
+    );
+    return;
   }
+
+  if (isListening) {
+    recognitionRef.current?.stop();
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+
+  recognition.lang = voiceLanguage;
+  recognition.continuous = false;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
+
+  recognitionRef.current = recognition;
+  voiceTranscriptRef.current = "";
+
+  recognition.onstart = () => {
+    setIsListening(true);
+    setVoiceNotice(
+      voiceLanguage === "ta-IN"
+        ? "கேட்கிறது... இப்போது பேசுங்கள்."
+        : "Listening... Speak now."
+    );
+  };
+
+  recognition.onresult = event => {
+    let finalText = "";
+    let interimText = "";
+
+    for (let i = 0; i < event.results.length; i++) {
+      const result = event.results[i];
+      const transcript = result[0].transcript;
+
+      if (result.isFinal) {
+        finalText += transcript + " ";
+      } else {
+        interimText += transcript;
+      }
+    }
+
+    voiceTranscriptRef.current = finalText.trim();
+    setInput((finalText + interimText).trim());
+  };
+
+  recognition.onerror = event => {
+    setVoiceNotice(
+      event.error === "not-allowed"
+        ? "Microphone permission was blocked. Allow microphone access."
+        : "Voice input error: " + event.error
+    );
+    setIsListening(false);
+  };
+
+  recognition.onend = () => {
+    setIsListening(false);
+
+    const transcript = voiceTranscriptRef.current.trim();
+    voiceTranscriptRef.current = "";
+
+    if (transcript) {
+      setVoiceNotice("Sending your voice message...");
+      sendMessage(transcript);
+    } else {
+      setVoiceNotice("No speech detected. Please try again.");
+    }
+
+    textareaRef.current?.focus();
+  };
+
+  try {
+    recognition.start();
+  } catch {
+    setIsListening(false);
+    setVoiceNotice("Could not start the microphone. Please try again.");
+  }
+}
 
   // -----------------------------------------
   // CLEAN UP VOICE
