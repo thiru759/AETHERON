@@ -394,7 +394,7 @@ const plainText = text
       setVoiceNotice(
         event.error === "not-allowed"
           ? "Microphone permission was blocked. Allow microphone access in your browser."
-          : `Voice input error: ${event.error}`
+          : "Voice input error: " + event.error
       );
       setIsListening(false);
     };
