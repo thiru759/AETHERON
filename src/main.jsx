@@ -606,7 +606,7 @@ const plainText = text
   }
 
   return (
-    <div className={`app ${dark ? "dark" : "light"}`}>
+    <div className={"app " + (dark ? "dark" : "light")}>
 
       {/* PRICING MODAL */}
       {showPricing && (
