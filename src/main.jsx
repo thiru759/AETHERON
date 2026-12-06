@@ -81,6 +81,7 @@ function App() {
   const textareaRef = useRef(null);
 
   const activeChat = chats.find(c => c.id === activeId) || chats[0];
+  const id = activeChat?.id;
 
   const storageKey = user ? "manish-chats-" + user.id : null;
 
@@ -859,7 +860,7 @@ const plainText = text
           <div className="brand-icon">
             <Bot size={21} />
           </div>
-    const id = activeChat.id;
+    
                     <div>
             <div className="brand-name">
               AETHERON <span>AI</span>
