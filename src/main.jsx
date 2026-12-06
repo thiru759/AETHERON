@@ -889,9 +889,9 @@ const plainText = text
           {chats.map(chat => (
             <button
               key={chat.id}
-              className={`history-item ${
-                chat.id === activeId ? "selected" : ""
-              }`}
+              className={"history-item " + (
+  chat.id === activeId ? "selected" : ""
+)}
               onClick={() => {
                 setActiveId(chat.id);
                 setSidebarOpen(false);
