@@ -82,7 +82,7 @@ function App() {
 
   const activeChat = chats.find(c => c.id === activeId) || chats[0];
 
-  const storageKey = user ? `manish-chats-${user.id}` : null;
+  const storageKey = user ? "manish-chats-" + user.id : null;
 
   // Supabase authentication session
   useEffect(() => {
