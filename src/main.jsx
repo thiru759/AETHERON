@@ -926,7 +926,7 @@ const plainText = text
             <span>
               {subscriptionLoading
                 ? "Loading plan..."
-                : `${subscriptionPlan.charAt(0).toUpperCase()}${subscriptionPlan.slice(1)} plan`}
+                : subscriptionPlan.charAt(0).toUpperCase() + subscriptionPlan.slice(1) + " plan"}
             </span>
           </div>
 
