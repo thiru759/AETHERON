@@ -322,14 +322,17 @@ function App() {
 
     // Remove Markdown/LaTeX markers so the spoken response sounds more natural.
     
+
 const plainText = text
-  .split("```").join(" Code block omitted. ")
-  .split("$$").join("")
-  .split("$").join("")
-  .replaceAll(/!\[.*?\]\(.*?\)/g, "")
-  .replaceAll(/[#*_`>]/g, "")
+  .replaceAll(String.fromCharCode(96), "")
+  .replaceAll("$", "")
+  .replaceAll("#", "")
+  .replaceAll("*", "")
+  .replaceAll("_", "")
+  .replaceAll(">", "")
   .replaceAll(/\s+/g, " ")
   .trim();
+
 
     const utterance = new SpeechSynthesisUtterance(plainText);
     const voices = window.speechSynthesis.getVoices();
