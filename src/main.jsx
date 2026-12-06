@@ -1,4 +1,4 @@
-```jsx
+
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createClient } from "@supabase/supabase-js";
@@ -7,7 +7,8 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import {
   Bot, Plus, Send, Sun, Moon, Menu, X, Sparkles,
-  MessageSquare, Trash2, Globe2, LogOut, Mic, MicOff, Volume2, VolumeX
+  MessageSquare, Trash2, Globe2, LogOut, Mic, MicOff,
+  Volume2, VolumeX
 } from "lucide-react";
 import "../styles.css";
 
@@ -18,23 +19,42 @@ const supabase = SUPABASE_URL && SUPABASE_KEY
   ? createClient(SUPABASE_URL, SUPABASE_KEY)
   : null;
 
+// Keep your existing backend address.
 const API_URL = "https://manish-ai.onrender.com";
 
 const WELCOME =
   "Hi! I'm AETHERON AI. 👋 Ask me anything, and let's figure it out together!";
 
 const starterPrompts = [
-  { icon: "✦", title: "Explain a concept", text: "Explain a difficult science concept in simple words." },
-  { icon: "⌘", title: "Help me code", text: "Teach me the basics of Python with a small example." },
-  { icon: "∑", title: "Solve a problem", text: "Help me solve a maths problem step by step." },
-  { icon: "文", title: "Speak Tamil", text: "வணக்கம்! உங்களைப் பற்றி அறிமுகப்படுத்துங்கள்." }
+  {
+    icon: "✦",
+    title: "Explain a concept",
+    text: "Explain a difficult science concept in simple words."
+  },
+  {
+    icon: "⌘",
+    title: "Help me code",
+    text: "Teach me the basics of Python with a small example."
+  },
+  {
+    icon: "∑",
+    title: "Solve a problem",
+    text: "Help me solve a maths problem step by step."
+  },
+  {
+    icon: "文",
+    title: "Speak Tamil",
+    text: "வணக்கம்! உங்களைப் பற்றி அறிமுகப்படுத்துங்கள்."
+  }
 ];
 
 function newChat() {
   return {
     id: crypto.randomUUID(),
     title: "New chat",
-    messages: [{ role: "assistant", content: WELCOME }]
+    messages: [
+      { role: "assistant", content: WELCOME }
+    ]
   };
 }
 
@@ -50,6 +70,7 @@ function FormattedMessage({ content }) {
 }
 
 function App() {
+  // Authentication
   const [user, setUser] = useState(null);
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -60,40 +81,61 @@ function App() {
   const [authNotice, setAuthNotice] = useState("");
   const [authBusy, setAuthBusy] = useState(false);
 
+  // Chat
   const [chats, setChats] = useState([newChat()]);
   const [activeId, setActiveId] = useState(null);
   const [chatsLoaded, setChatsLoaded] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // Interface
   const [dark, setDark] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notice, setNotice] = useState("");
+
+  // Subscription
   const [showPricing, setShowPricing] = useState(false);
   const [subscriptionPlan, setSubscriptionPlan] = useState("free");
   const [subscriptionLoading, setSubscriptionLoading] = useState(false);
 
-  // Voice controls: browser speech recognition and speech synthesis.
+  // Voice
   const [isListening, setIsListening] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [voiceLanguage, setVoiceLanguage] = useState("en-IN");
   const [voiceNotice, setVoiceNotice] = useState("");
+
   const recognitionRef = useRef(null);
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
 
-  const activeChat = chats.find(c => c.id === activeId) || chats[0];
-  const id = activeChat?.id;
+  const activeChat =
+    chats.find(chat => chat.id === activeId) || chats[0];
 
-  const storageKey = user ? "manish-chats-" + user.id : null;
+  const activeChatId = activeChat?.id;
 
-  // Supabase authentication session
+  const storageKey = user
+    ? "manish-chats-" + user.id
+    : null;
+
+  // -----------------------------------------
+  // SUPABASE AUTHENTICATION
+  // -----------------------------------------
+
   useEffect(() => {
     if (!supabase) {
       setAuthLoading(false);
       return;
     }
 
+    let mounted = true;
+
     supabase.auth.getSession().then(({ data, error }) => {
-      if (error) setAuthNotice(error.message);
+      if (!mounted) return;
+
+      if (error) {
+        setAuthNotice(error.message);
+      }
+
       setSession(data?.session || null);
       setUser(data?.session?.user || null);
       setAuthLoading(false);
@@ -101,21 +143,30 @@ function App() {
 
     const { data } = supabase.auth.onAuthStateChange(
       (_event, newSession) => {
+        if (!mounted) return;
+
         setSession(newSession);
         setUser(newSession?.user || null);
       }
     );
 
-    return () => data.subscription.unsubscribe();
+    return () => {
+      mounted = false;
+      data.subscription.unsubscribe();
+    };
   }, []);
 
-  // Load the signed-in user's subscription. New accounts default to Free.
+  // -----------------------------------------
+  // LOAD SUBSCRIPTION
+  // -----------------------------------------
+
   useEffect(() => {
     let cancelled = false;
 
     async function loadSubscription() {
       if (!user || !supabase) {
         setSubscriptionPlan("free");
+        setSubscriptionLoading(false);
         return;
       }
 
@@ -133,26 +184,30 @@ function App() {
         if (data) {
           if (!cancelled) {
             setSubscriptionPlan(
-              data.status === "active" ? data.plan : "free"
+              data.status === "active"
+                ? data.plan
+                : "free"
             );
           }
         } else {
-          // RLS permits a user to insert only their own Free subscription.
-          const { data: created, error: insertError } = await supabase
-            .from("user_subscriptions")
-            .insert({
-              user_id: user.id,
-              plan: "free",
-              status: "active"
-            })
-            .select("plan, status")
-            .single();
+          const { data: created, error: insertError } =
+            await supabase
+              .from("user_subscriptions")
+              .insert({
+                user_id: user.id,
+                plan: "free",
+                status: "active"
+              })
+              .select("plan, status")
+              .single();
 
           if (insertError) throw insertError;
 
           if (!cancelled) {
             setSubscriptionPlan(
-              created.status === "active" ? created.plan : "free"
+              created.status === "active"
+                ? created.plan
+                : "free"
             );
           }
         }
@@ -161,11 +216,13 @@ function App() {
           setSubscriptionPlan("free");
           setNotice(
             "Could not load your subscription: " +
-            (error.message || "Please check the Supabase table and policies.")
+            (error.message || "Check your Supabase table and policies.")
           );
         }
       } finally {
-        if (!cancelled) setSubscriptionLoading(false);
+        if (!cancelled) {
+          setSubscriptionLoading(false);
+        }
       }
     }
 
@@ -176,7 +233,10 @@ function App() {
     };
   }, [user?.id]);
 
-  // Load chat history
+  // -----------------------------------------
+  // LOAD CHAT HISTORY
+  // -----------------------------------------
+
   useEffect(() => {
     if (!user || !storageKey) {
       setChatsLoaded(false);
@@ -186,10 +246,14 @@ function App() {
     setChatsLoaded(false);
 
     try {
-      const saved = JSON.parse(localStorage.getItem(storageKey) || "[]");
-      const loaded = Array.isArray(saved) && saved.length
-        ? saved
-        : [newChat()];
+      const saved = JSON.parse(
+        localStorage.getItem(storageKey) || "[]"
+      );
+
+      const loaded =
+        Array.isArray(saved) && saved.length
+          ? saved
+          : [newChat()];
 
       setChats(loaded);
       setActiveId(loaded[0].id);
@@ -202,23 +266,45 @@ function App() {
     setChatsLoaded(true);
   }, [user?.id]);
 
-  // Save chat history
+  // -----------------------------------------
+  // SAVE CHAT HISTORY
+  // -----------------------------------------
+
   useEffect(() => {
-    if (user && storageKey && chatsLoaded) {
-      localStorage.setItem(storageKey, JSON.stringify(chats));
+    if (!user || !storageKey || !chatsLoaded) return;
+
+    try {
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify(chats)
+      );
+    } catch (error) {
+      console.error("Could not save chat history:", error);
+      setNotice("Could not save chat history in this browser.");
     }
   }, [chats, user?.id, chatsLoaded]);
 
+  // -----------------------------------------
+  // AUTO SCROLL
+  // -----------------------------------------
+
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    bottomRef.current?.scrollIntoView({
+      behavior: "smooth"
+    });
   }, [activeChat?.messages, loading]);
 
-  // Login and signup
+  // -----------------------------------------
+  // LOGIN AND SIGNUP
+  // -----------------------------------------
+
   async function handleAuth(event) {
     event.preventDefault();
 
     if (!supabase) {
-      setAuthNotice("Supabase settings are missing. Check your GitHub Actions variables.");
+      setAuthNotice(
+        "Supabase settings are missing. Check your GitHub Actions variables."
+      );
       return;
     }
 
@@ -235,7 +321,9 @@ function App() {
           email: authEmail.trim(),
           password: authPassword,
           options: {
-            data: { full_name: authName.trim() }
+            data: {
+              full_name: authName.trim()
+            }
           }
         });
 
@@ -246,15 +334,16 @@ function App() {
           setUser(data.user);
         } else {
           setAuthNotice(
-            "Account created! Please check your email and confirm your address, then log in."
+            "Account created! Check your email and confirm your address, then log in."
           );
           setAuthMode("login");
         }
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: authEmail.trim(),
-          password: authPassword
-        });
+        const { data, error } =
+          await supabase.auth.signInWithPassword({
+            email: authEmail.trim(),
+            password: authPassword
+          });
 
         if (error) throw error;
 
@@ -263,15 +352,26 @@ function App() {
         setAuthNotice("");
       }
     } catch (error) {
-      setAuthNotice(error.message || "Authentication failed.");
+      setAuthNotice(
+        error.message || "Authentication failed."
+      );
     } finally {
       setAuthBusy(false);
     }
   }
 
-  // Logout
+  // -----------------------------------------
+  // LOGOUT
+  // -----------------------------------------
+
   async function handleLogout() {
     if (!supabase) return;
+
+    stopSpeaking();
+
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+    }
 
     const { error } = await supabase.auth.signOut();
 
@@ -289,80 +389,140 @@ function App() {
     setAuthNotice("You have signed out.");
   }
 
-  function updateChat(id, updater) {
-    setChats(prev => prev.map(c => c.id === id ? updater(c) : c));
+  // -----------------------------------------
+  // CHAT MANAGEMENT
+  // -----------------------------------------
+
+  function updateChat(chatId, updater) {
+    setChats(previous =>
+      previous.map(chat =>
+        chat.id === chatId
+          ? updater(chat)
+          : chat
+      )
+    );
   }
 
   function startNewChat() {
     const chat = newChat();
-    setChats(prev => [chat, ...prev]);
+
+    setChats(previous => [
+      chat,
+      ...previous
+    ]);
+
     setActiveId(chat.id);
     setInput("");
     setSidebarOpen(false);
     setNotice("");
+    stopSpeaking();
   }
 
-  function removeChat(id, event) {
+  function removeChat(chatId, event) {
     event.stopPropagation();
 
-    const remaining = chats.filter(c => c.id !== id);
-    const next = remaining.length ? remaining : [newChat()];
+    const remaining = chats.filter(
+      chat => chat.id !== chatId
+    );
+
+    const next = remaining.length
+      ? remaining
+      : [newChat()];
 
     setChats(next);
 
-    if (activeId === id) {
+    if (activeId === chatId) {
       setActiveId(next[0].id);
     }
   }
 
-  // Speak an AETHERON response using the browser's built-in voices.
+  // -----------------------------------------
+  // AI VOICE OUTPUT
+  // -----------------------------------------
+
   function speakText(text) {
-    if (!voiceEnabled || !("speechSynthesis" in window) || !text) return;
+    if (
+      !voiceEnabled ||
+      !("speechSynthesis" in window) ||
+      typeof SpeechSynthesisUtterance === "undefined" ||
+      !text
+    ) {
+      return;
+    }
 
     window.speechSynthesis.cancel();
 
-    // Remove Markdown/LaTeX markers so the spoken response sounds more natural.
-    
+    const plainText = String(text)
+      .replace(/```[\s\S]*?```/g, " Code omitted. ")
+      .replace(/`/g, "")
+      .replace(/\$\$?[^$]*\$\$?/g, " mathematical expression ")
+      .replace(/[#*_>]/g, "")
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+      .replace(/\s+/g, " ")
+      .trim();
 
-const plainText = text
-  .replaceAll(String.fromCharCode(96), "")
-  .replaceAll("$", "")
-  .replaceAll("#", "")
-  .replaceAll("*", "")
-  .replaceAll("_", "")
-  .replaceAll(">", "")
-  .replaceAll(/\s+/g, " ")
-  .trim();
+    if (!plainText) return;
 
+    const utterance =
+      new SpeechSynthesisUtterance(plainText);
 
-    const utterance = new SpeechSynthesisUtterance(plainText);
-    const voices = window.speechSynthesis.getVoices();
-    const isTamil = /[\\u0B80-\\u0BFF]/.test(plainText);
+    const voices =
+      window.speechSynthesis.getVoices();
+
+    const isTamil =
+      /[\u0B80-\u0BFF]/.test(plainText);
+
     const preferredVoice = voices.find(voice =>
       isTamil
         ? voice.lang.toLowerCase().startsWith("ta")
         : voice.lang.toLowerCase().startsWith("en")
     );
 
-    if (preferredVoice) utterance.voice = preferredVoice;
-    utterance.lang = preferredVoice?.lang || (isTamil ? "ta-IN" : "en-IN");
+    if (preferredVoice) {
+      utterance.voice = preferredVoice;
+    }
+
+    utterance.lang =
+      preferredVoice?.lang ||
+      (isTamil ? "ta-IN" : "en-IN");
+
     utterance.rate = 1;
     utterance.pitch = 1;
+
     window.speechSynthesis.speak(utterance);
   }
 
   function stopSpeaking() {
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
   }
 
-  // Start/stop microphone recognition. This works in supported browsers
-  // (usually Chrome/Edge) and requires microphone permission.
+  // -----------------------------------------
+  // VOICE INPUT: ENGLISH / TAMIL
+  // -----------------------------------------
+
+  function toggleVoiceLanguage() {
+    setVoiceLanguage(current =>
+      current === "en-IN" ? "ta-IN" : "en-IN"
+    );
+
+    setVoiceNotice(
+      voiceLanguage === "en-IN"
+        ? "Tamil voice input selected."
+        : "English voice input selected."
+    );
+  }
+
   function toggleListening() {
     const SpeechRecognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      setVoiceNotice("Speech recognition is not supported in this browser. Try the latest Chrome or Edge.");
+      setVoiceNotice(
+        "Speech recognition is not supported in this browser. Try the latest Chrome or Edge."
+      );
       return;
     }
 
@@ -373,21 +533,36 @@ const plainText = text
     }
 
     const recognition = new SpeechRecognition();
-    recognition.lang = "en-IN";
+
+    recognition.lang = voiceLanguage;
     recognition.continuous = false;
     recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+
     recognitionRef.current = recognition;
 
     recognition.onstart = () => {
       setIsListening(true);
-      setVoiceNotice("Listening... Speak now.");
+
+      setVoiceNotice(
+        voiceLanguage === "ta-IN"
+          ? "கேட்கிறது... இப்போது பேசுங்கள்."
+          : "Listening... Speak now."
+      );
     };
 
     recognition.onresult = event => {
       let transcript = "";
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        transcript += event.results[i][0].transcript;
+
+      for (
+        let i = event.resultIndex;
+        i < event.results.length;
+        i += 1
+      ) {
+        transcript +=
+          event.results[i][0].transcript;
       }
+
       setInput(transcript);
     };
 
@@ -397,12 +572,12 @@ const plainText = text
           ? "Microphone permission was blocked. Allow microphone access in your browser."
           : "Voice input error: " + event.error
       );
+
       setIsListening(false);
     };
 
     recognition.onend = () => {
       setIsListening(false);
-      setVoiceNotice("");
       textareaRef.current?.focus();
     };
 
@@ -410,56 +585,90 @@ const plainText = text
       recognition.start();
     } catch {
       setIsListening(false);
-      setVoiceNotice("Could not start the microphone. Please try again.");
+
+      setVoiceNotice(
+        "Could not start the microphone. Please try again."
+      );
     }
   }
+
+  // -----------------------------------------
+  // CLEAN UP VOICE
+  // -----------------------------------------
 
   useEffect(() => {
     return () => {
       recognitionRef.current?.stop();
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+
+      if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
     };
   }, []);
 
-  // Send message to your existing Groq backend
+  // -----------------------------------------
+  // SEND MESSAGE TO GROQ BACKEND
+  // -----------------------------------------
+
   async function sendMessage(value = input) {
     const content = value.trim();
 
-    if (!content || loading || !activeChat || !session?.access_token) {
+    if (
+      !content ||
+      loading ||
+      !activeChat ||
+      !session?.access_token
+    ) {
       return;
     }
 
+    const chatId = activeChat.id;
+
     setInput("");
     setNotice("");
+
     const nextMessages = [
       ...activeChat.messages,
-      { role: "user", content }
+      {
+        role: "user",
+        content
+      }
     ];
 
-    updateChat(id, c => ({
-      ...c,
-      title: c.messages.length <= 1 ? content.slice(0, 32) : c.title,
+    updateChat(chatId, chat => ({
+      ...chat,
+      title:
+        chat.messages.length <= 1
+          ? content.slice(0, 32)
+          : chat.title,
       messages: nextMessages
     }));
 
     setLoading(true);
 
     try {
-      const response = await fetch(API_URL + "/api/chat", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer " + session.access_token
-        },
-        body: JSON.stringify({
-          messages: nextMessages
-            .filter(m =>
-              m.role === "user" ||
-              (m.role === "assistant" && m.content !== WELCOME)
-            )
-            .slice(-30)
-        })
-      });
+      const response = await fetch(
+        API_URL + "/api/chat",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization":
+              "Bearer " + session.access_token
+          },
+          body: JSON.stringify({
+            messages: nextMessages
+              .filter(message =>
+                message.role === "user" ||
+                (
+                  message.role === "assistant" &&
+                  message.content !== WELCOME
+                )
+              )
+              .slice(-30)
+          })
+        }
+      );
 
       const data = await response.json();
 
@@ -470,29 +679,55 @@ const plainText = text
       }
 
       if (!response.ok) {
-        throw new Error(data.error || "Something went wrong.");
+        throw new Error(
+          data.error || "Something went wrong."
+        );
       }
 
-      updateChat(id, c => ({
-        ...c,
+      if (
+        typeof data.reply !== "string" ||
+        !data.reply.trim()
+      ) {
+        throw new Error(
+          "The AI server returned an empty response."
+        );
+      }
+
+      updateChat(chatId, chat => ({
+        ...chat,
         messages: [
-          ...c.messages,
-          { role: "assistant", content: data.reply }
+          ...chat.messages,
+          {
+            role: "assistant",
+            content: data.reply
+          }
         ]
       }));
+
       speakText(data.reply);
     } catch (error) {
-      setNotice(error.message || "Could not connect to AETHERON AI.");
+      setNotice(
+        error.message ||
+        "Could not connect to AETHERON AI."
+      );
     } finally {
       setLoading(false);
       textareaRef.current?.focus();
     }
   }
 
+  // -----------------------------------------
+  // USER DISPLAY NAME
+  // -----------------------------------------
+
   const displayName =
     user?.user_metadata?.full_name ||
     user?.email ||
     "AETHERON AI user";
+
+  // -----------------------------------------
+  // AUTH LOADING SCREEN
+  // -----------------------------------------
 
   if (authLoading) {
     return (
@@ -503,7 +738,10 @@ const plainText = text
     );
   }
 
-  // Login and signup screen
+  // -----------------------------------------
+  // LOGIN / SIGNUP SCREEN
+  // -----------------------------------------
+
   if (!user) {
     return (
       <div className="app dark" style={authPageStyle}>
@@ -513,7 +751,10 @@ const plainText = text
           </div>
 
           <h1 style={{ marginBottom: 6 }}>
-            AETHERON <span style={{ color: "#a78bfa" }}>AI</span>
+            AETHERON{" "}
+            <span style={{ color: "#a78bfa" }}>
+              AI
+            </span>
           </h1>
 
           <p style={{ color: "#a1a1aa", marginTop: 0 }}>
@@ -521,10 +762,15 @@ const plainText = text
           </p>
 
           <h2 style={{ marginTop: 28 }}>
-            {authMode === "signup" ? "Create your account" : "Welcome back"}
+            {authMode === "signup"
+              ? "Create your account"
+              : "Welcome back"}
           </h2>
 
-          <p style={{ color: "#a1a1aa", fontSize: 14 }}>
+          <p style={{
+            color: "#a1a1aa",
+            fontSize: 14
+          }}>
             {authMode === "signup"
               ? "Sign up to start using AETHERON AI."
               : "Log in to continue your conversations."}
@@ -537,7 +783,9 @@ const plainText = text
                 type="text"
                 placeholder="Your name"
                 value={authName}
-                onChange={e => setAuthName(e.target.value)}
+                onChange={event =>
+                  setAuthName(event.target.value)
+                }
                 required
               />
             )}
@@ -547,7 +795,9 @@ const plainText = text
               type="email"
               placeholder="Email address"
               value={authEmail}
-              onChange={e => setAuthEmail(e.target.value)}
+              onChange={event =>
+                setAuthEmail(event.target.value)
+              }
               autoComplete="email"
               required
             />
@@ -557,8 +807,14 @@ const plainText = text
               type="password"
               placeholder="Password (at least 6 characters)"
               value={authPassword}
-              onChange={e => setAuthPassword(e.target.value)}
-              autoComplete={authMode === "signup" ? "new-password" : "current-password"}
+              onChange={event =>
+                setAuthPassword(event.target.value)
+              }
+              autoComplete={
+                authMode === "signup"
+                  ? "new-password"
+                  : "current-password"
+              }
               minLength={6}
               required
             />
@@ -577,10 +833,16 @@ const plainText = text
           </form>
 
           {authNotice && (
-            <p style={authNoticeStyle}>{authNotice}</p>
+            <p style={authNoticeStyle}>
+              {authNotice}
+            </p>
           )}
 
-          <p style={{ color: "#a1a1aa", fontSize: 14, marginTop: 22 }}>
+          <p style={{
+            color: "#a1a1aa",
+            fontSize: 14,
+            marginTop: 22
+          }}>
             {authMode === "signup"
               ? "Already have an account? "
               : "Don't have an account? "}
@@ -588,16 +850,26 @@ const plainText = text
             <button
               type="button"
               onClick={() => {
-                setAuthMode(authMode === "signup" ? "login" : "signup");
+                setAuthMode(
+                  authMode === "signup"
+                    ? "login"
+                    : "signup"
+                );
                 setAuthNotice("");
               }}
               style={switchButtonStyle}
             >
-              {authMode === "signup" ? "Log in" : "Sign up"}
+              {authMode === "signup"
+                ? "Log in"
+                : "Sign up"}
             </button>
           </p>
 
-          <p style={{ color: "#71717a", fontSize: 12, marginTop: 24 }}>
+          <p style={{
+            color: "#71717a",
+            fontSize: 12,
+            marginTop: 24
+          }}>
             Your account is protected by Supabase authentication.
           </p>
         </div>
@@ -605,10 +877,15 @@ const plainText = text
     );
   }
 
+  // -----------------------------------------
+  // MAIN AETHERON APPLICATION
+  // -----------------------------------------
+
   return (
     <div className={"app " + (dark ? "dark" : "light")}>
 
       {/* PRICING MODAL */}
+
       {showPricing && (
         <div
           role="dialog"
@@ -634,7 +911,9 @@ const plainText = text
             overflowY: "auto",
             background: dark ? "#151722" : "#ffffff",
             color: dark ? "#f5f5f7" : "#171923",
-            border: "1px solid " + (dark ? "#343849" : "#e4e5eb"),
+            border:
+              "1px solid " +
+              (dark ? "#343849" : "#e4e5eb"),
             borderRadius: 22,
             padding: 24,
             boxSizing: "border-box"
@@ -655,14 +934,30 @@ const plainText = text
                   AETHERON MEMBERSHIP
                 </div>
 
-                <h2 style={{ margin: "8px 0 5px", fontSize: 28 }}>
+                <h2 style={{
+                  margin: "8px 0 5px",
+                  fontSize: 28
+                }}>
                   Choose your plan
                 </h2>
 
-                <p style={{ margin: 0, opacity: 0.7, fontSize: 14 }}>
+                <p style={{
+                  margin: 0,
+                  opacity: 0.7,
+                  fontSize: 14
+                }}>
                   Start free and upgrade when you need more.
-                  <span style={{ display: "block", marginTop: 7, color: "#8ccead", fontWeight: 700 }}>
-                    Current plan: {subscriptionLoading ? "Loading..." : subscriptionPlan.toUpperCase()}
+
+                  <span style={{
+                    display: "block",
+                    marginTop: 7,
+                    color: "#8ccead",
+                    fontWeight: 700
+                  }}>
+                    Current plan:{" "}
+                    {subscriptionLoading
+                      ? "Loading..."
+                      : subscriptionPlan.toUpperCase()}
                   </span>
                 </p>
               </div>
@@ -686,7 +981,8 @@ const plainText = text
 
             <div style={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
+              gridTemplateColumns:
+                "repeat(auto-fit, minmax(220px, 1fr))",
               gap: 14,
               marginTop: 24
             }}>
@@ -700,9 +996,10 @@ const plainText = text
                     "Standard response access",
                     "Basic chat history"
                   ],
-                  action: subscriptionPlan === "free"
-                    ? "Your current plan"
-                    : "Available plan",
+                  action:
+                    subscriptionPlan === "free"
+                      ? "Your current plan"
+                      : "Available plan",
                   featured: false
                 },
                 {
@@ -737,7 +1034,8 @@ const plainText = text
                   style={{
                     border: plan.featured
                       ? "1px solid #9b7cff"
-                      : "1px solid " + (dark ? "#363b4c" : "#e3e4eb"),
+                      : "1px solid " +
+                        (dark ? "#363b4c" : "#e3e4eb"),
                     background: plan.featured
                       ? (dark ? "#211d35" : "#f6f2ff")
                       : (dark ? "#1b1f2b" : "#fafafd"),
@@ -761,11 +1059,18 @@ const plainText = text
                     </div>
                   )}
 
-                  <h3 style={{ margin: "0 0 5px", fontSize: 20 }}>
+                  <h3 style={{
+                    margin: "0 0 5px",
+                    fontSize: 20
+                  }}>
                     {plan.name}
                   </h3>
 
-                  <p style={{ margin: 0, opacity: 0.7, fontSize: 13 }}>
+                  <p style={{
+                    margin: 0,
+                    opacity: 0.7,
+                    fontSize: 13
+                  }}>
                     {plan.description}
                   </p>
 
@@ -775,6 +1080,7 @@ const plainText = text
                     fontWeight: 800
                   }}>
                     {plan.price}
+
                     <span style={{
                       fontSize: 13,
                       fontWeight: 500,
@@ -799,7 +1105,9 @@ const plainText = text
                           alignItems: "flex-start"
                         }}
                       >
-                        <span style={{ color: "#8ccead" }}>✓</span>
+                        <span style={{ color: "#8ccead" }}>
+                          ✓
+                        </span>
                         <span>{feature}</span>
                       </div>
                     ))}
@@ -808,7 +1116,7 @@ const plainText = text
                   <button
                     type="button"
                     disabled
-                    title="Subscription activation will be added after the pricing page"
+                    title="Subscription activation is not enabled yet."
                     style={{
                       marginTop: "auto",
                       width: "100%",
@@ -837,15 +1145,16 @@ const plainText = text
               lineHeight: 1.5,
               opacity: 0.62
             }}>
-              Preview only: no payment is collected and no subscription is
-              activated yet. Features and usage limits will be connected
-              securely in later steps.
+              Preview only: no payment is collected and no
+              subscription is activated yet. Features and
+              usage limits will be connected securely later.
             </p>
           </div>
         </div>
       )}
 
       {/* MOBILE SIDEBAR BACKGROUND */}
+
       {sidebarOpen && (
         <button
           className="mobile-scrim"
@@ -855,16 +1164,23 @@ const plainText = text
       )}
 
       {/* SIDEBAR */}
-     <aside className={"sidebar " + (sidebarOpen ? "sidebar-open" : "")}>
+
+      <aside
+        className={
+          "sidebar " +
+          (sidebarOpen ? "sidebar-open" : "")
+        }
+      >
         <div className="brand-row">
           <div className="brand-icon">
             <Bot size={21} />
           </div>
-    
-                    <div>
+
+          <div>
             <div className="brand-name">
               AETHERON <span>AI</span>
             </div>
+
             <div className="brand-caption">
               Intelligence Beyond Limits
             </div>
@@ -879,25 +1195,35 @@ const plainText = text
           </button>
         </div>
 
-        <button className="new-chat" onClick={startNewChat}>
-          <Plus size={17} /> New chat <span>⌘ K</span>
+        <button
+          className="new-chat"
+          onClick={startNewChat}
+        >
+          <Plus size={17} />
+          New chat
+          <span>⌘ K</span>
         </button>
 
-        <div className="side-label">RECENT CHATS</div>
+        <div className="side-label">
+          RECENT CHATS
+        </div>
 
         <div className="chat-list">
           {chats.map(chat => (
             <button
               key={chat.id}
-              className={"history-item " + (
-  chat.id === activeId ? "selected" : ""
-)}
+              className={
+                "history-item " +
+                (chat.id === activeId ? "selected" : "")
+              }
               onClick={() => {
                 setActiveId(chat.id);
                 setSidebarOpen(false);
+                stopSpeaking();
               }}
             >
               <MessageSquare size={16} />
+
               <span>{chat.title}</span>
 
               <span
@@ -905,9 +1231,17 @@ const plainText = text
                 role="button"
                 tabIndex={0}
                 aria-label="Delete chat"
-                onClick={e => removeChat(chat.id, e)}
-                onKeyDown={e => {
-                  if (e.key === "Enter") removeChat(chat.id, e);
+                onClick={event =>
+                  removeChat(chat.id, event)
+                }
+                onKeyDown={event => {
+                  if (
+                    event.key === "Enter" ||
+                    event.key === " "
+                  ) {
+                    event.preventDefault();
+                    removeChat(chat.id, event);
+                  }
                 }}
               >
                 <Trash2 size={14} />
@@ -923,10 +1257,13 @@ const plainText = text
 
           <div className="profile-info">
             <strong>{displayName}</strong>
+
             <span>
               {subscriptionLoading
                 ? "Loading plan..."
-                : subscriptionPlan.charAt(0).toUpperCase() + subscriptionPlan.slice(1) + " plan"}
+                : subscriptionPlan.charAt(0).toUpperCase() +
+                  subscriptionPlan.slice(1) +
+                  " plan"}
             </span>
           </div>
 
@@ -942,6 +1279,7 @@ const plainText = text
       </aside>
 
       {/* MAIN APP */}
+
       <main className="main">
         <header className="topbar">
           <div className="top-left">
@@ -957,6 +1295,7 @@ const plainText = text
               <div className="brand-icon">
                 <Bot size={18} />
               </div>
+
               <strong>
                 AETHERON <span>AI</span>
               </strong>
@@ -988,27 +1327,35 @@ const plainText = text
             </button>
 
             <div className="language-chip">
-              <Globe2 size={14} /> English / தமிழ்
+              <Globe2 size={14} />
+              English / தமிழ்
             </div>
 
             <button
               className="icon-btn theme-btn"
-              onClick={() => setDark(v => !v)}
+              onClick={() => setDark(value => !value)}
               aria-label={
-                dark ? "Switch to light mode" : "Switch to dark mode"
+                dark
+                  ? "Switch to light mode"
+                  : "Switch to dark mode"
               }
             >
-              {dark ? <Sun size={18} /> : <Moon size={18} />}
+              {dark
+                ? <Sun size={18} />
+                : <Moon size={18} />}
             </button>
           </div>
         </header>
 
         {/* CONVERSATION */}
+
         <section
-         className={"conversation " + (
-  activeChat?.messages.length <= 1 ? "welcome-view" : ""
-)} 
-         
+          className={
+            "conversation " +
+            (activeChat?.messages.length <= 1
+              ? "welcome-view"
+              : "")
+          }
         >
           {activeChat?.messages.length <= 1 ? (
             <div className="welcome">
@@ -1018,27 +1365,44 @@ const plainText = text
               </div>
 
               <div className="eyebrow">
-                <span /> YOUR EVERYDAY AI COMPANION
+                <span />
+                YOUR EVERYDAY AI COMPANION
               </div>
 
               <h1>
-                Hey there! What’s on<br className="desktop-break" />
+                Hey there! What’s on
+                <br className="desktop-break" />
                 your <span>mind today?</span>
               </h1>
 
-              <p className="welcome-sub">{WELCOME}</p>
+              <p className="welcome-sub">
+                {WELCOME}
+              </p>
 
               <div className="starter-grid">
                 {starterPrompts.map(item => (
                   <button
                     key={item.title}
                     className="starter-card"
-                    onClick={() => sendMessage(item.text)}
+                    onClick={() =>
+                      sendMessage(item.text)
+                    }
                   >
-                    <span className="starter-icon">{item.icon}</span>
-                    <span className="starter-title">{item.title}</span>
-                    <span className="starter-text">{item.text}</span>
-                    <span className="starter-arrow">↗</span>
+                    <span className="starter-icon">
+                      {item.icon}
+                    </span>
+
+                    <span className="starter-title">
+                      {item.title}
+                    </span>
+
+                    <span className="starter-text">
+                      {item.text}
+                    </span>
+
+                    <span className="starter-arrow">
+                      ↗
+                    </span>
                   </button>
                 ))}
               </div>
@@ -1050,34 +1414,62 @@ const plainText = text
             </div>
           ) : (
             <div className="messages">
-              {activeChat?.messages.map((message, index) => (
-                <div
-                  key={index}
-                  className={"message-row " + message.role}
-                >
-                  {message.role === "assistant" && (
-                    <div className="message-avatar">
-                      <Bot size={17} />
-                    </div>
-                  )}
+              {activeChat?.messages.map(
+                (message, index) => (
+                  <div
+                    key={index}
+                    className={
+                      "message-row " + message.role
+                    }
+                  >
+                    {message.role === "assistant" && (
+                      <div className="message-avatar">
+                        <Bot size={17} />
+                      </div>
+                    )}
 
-                  <div className="message-content">
-                    <div className="message-author">
-                      {message.role === "assistant"
-                        ? "AETHERON AI"
-                        : "You"}
+                    <div className="message-content">
+                      <div className="message-author">
+                        {message.role === "assistant"
+                          ? "AETHERON AI"
+                          : "You"}
+                      </div>
+
+                      <div className="message-bubble">
+                        <FormattedMessage
+                          content={message.content}
+                        />
+                      </div>
+
+                      {message.role === "assistant" &&
+                        message.content !== WELCOME && (
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            title="Read response aloud"
+                            aria-label="Read response aloud"
+                            onClick={() =>
+                              speakText(message.content)
+                            }
+                            style={{
+                              marginTop: 6,
+                              width: 34,
+                              height: 34
+                            }}
+                          >
+                            <Volume2 size={15} />
+                          </button>
+                        )}
                     </div>
 
-                    <div className="message-bubble">
-                      <FormattedMessage content={message.content} />
-                    </div>
+                    {message.role === "user" && (
+                      <div className="user-avatar">
+                        Y
+                      </div>
+                    )}
                   </div>
-
-                  {message.role === "user" && (
-                    <div className="user-avatar">Y</div>
-                  )}
-                </div>
-              ))}
+                )
+              )}
 
               {loading && (
                 <div className="message-row assistant">
@@ -1086,10 +1478,15 @@ const plainText = text
                   </div>
 
                   <div className="message-content">
-                    <div className="message-author">AETHERON AI</div>
+                    <div className="message-author">
+                      AETHERON AI
+                    </div>
 
                     <div className="typing">
-                      <i /><i /><i /><span>Thinking...</span>
+                      <i />
+                      <i />
+                      <i />
+                      <span>Thinking...</span>
                     </div>
                   </div>
                 </div>
@@ -1101,25 +1498,33 @@ const plainText = text
         </section>
 
         {/* MESSAGE INPUT */}
+
         <div className="composer-wrap">
           {notice && (
-            <div className="error-notice">{notice}</div>
+            <div className="error-notice">
+              {notice}
+            </div>
           )}
 
           <form
             className="composer"
-            onSubmit={e => {
-              e.preventDefault();
+            onSubmit={event => {
+              event.preventDefault();
               sendMessage();
             }}
           >
             <textarea
               ref={textareaRef}
               value={input}
-              onChange={e => setInput(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
+              onChange={event =>
+                setInput(event.target.value)
+              }
+              onKeyDown={event => {
+                if (
+                  event.key === "Enter" &&
+                  !event.shiftKey
+                ) {
+                  event.preventDefault();
                   sendMessage();
                 }
               }}
@@ -1135,46 +1540,110 @@ const plainText = text
                 <kbd>⇧ ↵</kbd> new line
               </span>
 
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <div style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 8
+              }}>
+                {/* VOICE OUTPUT BUTTON */}
+
                 <button
                   type="button"
                   className="icon-btn"
                   onClick={() => {
                     setVoiceEnabled(current => {
                       const next = !current;
-                      if (!next) stopSpeaking();
+
+                      if (!next) {
+                        stopSpeaking();
+                      }
+
                       return next;
                     });
                   }}
-                  aria-label={voiceEnabled ? "Turn voice replies off" : "Turn voice replies on"}
-                  title={voiceEnabled ? "Voice replies on" : "Voice replies off"}
+                  aria-label={
+                    voiceEnabled
+                      ? "Turn voice replies off"
+                      : "Turn voice replies on"
+                  }
+                  title={
+                    voiceEnabled
+                      ? "Voice replies on"
+                      : "Voice replies off"
+                  }
                   style={{
-                    color: voiceEnabled ? "#8ccead" : "inherit",
+                    color: voiceEnabled
+                      ? "#8ccead"
+                      : "inherit",
                     border: "1px solid var(--border, #555)",
                     borderRadius: 10,
                     width: 40,
                     height: 40
                   }}
                 >
-                  {voiceEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
+                  {voiceEnabled
+                    ? <Volume2 size={17} />
+                    : <VolumeX size={17} />}
                 </button>
+
+                {/* INPUT LANGUAGE SWITCH */}
+
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={toggleVoiceLanguage}
+                  title={
+                    voiceLanguage === "en-IN"
+                      ? "Switch microphone to Tamil"
+                      : "Switch microphone to English"
+                  }
+                  aria-label="Change voice input language"
+                  style={{
+                    border: "1px solid var(--border, #555)",
+                    borderRadius: 10,
+                    width: 40,
+                    height: 40,
+                    fontSize: 11,
+                    fontWeight: 800
+                  }}
+                >
+                  {voiceLanguage === "en-IN"
+                    ? "EN"
+                    : "TA"}
+                </button>
+
+                {/* MICROPHONE BUTTON */}
 
                 <button
                   type="button"
                   className="icon-btn"
                   onClick={toggleListening}
-                  aria-label={isListening ? "Stop listening" : "Speak to AETHERON"}
-                  title={isListening ? "Stop listening" : "Speak to AETHERON"}
+                  aria-label={
+                    isListening
+                      ? "Stop listening"
+                      : "Speak to AETHERON"
+                  }
+                  title={
+                    isListening
+                      ? "Stop listening"
+                      : "Speak to AETHERON"
+                  }
                   style={{
-                    color: isListening ? "#ef7777" : "inherit",
+                    color: isListening
+                      ? "#ef7777"
+                      : "inherit",
                     border: "1px solid var(--border, #555)",
                     borderRadius: 10,
                     width: 40,
                     height: 40
                   }}
                 >
-                  {isListening ? <MicOff size={17} /> : <Mic size={17} />}
+                  {isListening
+                    ? <MicOff size={17} />
+                    : <Mic size={17} />}
                 </button>
+
+                {/* SEND BUTTON */}
 
                 <button
                   className="send-btn"
@@ -1186,8 +1655,16 @@ const plainText = text
                 </button>
               </div>
             </div>
+
             {voiceNotice && (
-              <div role="status" style={{ fontSize: 12, opacity: 0.8, padding: "6px 2px" }}>
+              <div
+                role="status"
+                style={{
+                  fontSize: 12,
+                  opacity: 0.8,
+                  padding: "6px 2px"
+                }}
+              >
                 {voiceNotice}
               </div>
             )}
@@ -1202,7 +1679,10 @@ const plainText = text
   );
 }
 
-// STYLES
+// -----------------------------------------
+// AUTHENTICATION AND LOADING STYLES
+// -----------------------------------------
+
 const centerStyle = {
   minHeight: "100vh",
   display: "flex",
@@ -1289,4 +1769,10 @@ const switchButtonStyle = {
   fontSize: 14
 };
 
-createRoot(document.getElementById("root")).render(<App />);
+// -----------------------------------------
+// START REACT
+// -----------------------------------------
+
+createRoot(
+  document.getElementById("root")
+).render(<App />);
