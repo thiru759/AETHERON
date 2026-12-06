@@ -445,11 +445,11 @@ const plainText = text
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/chat`, {
+      const response = await fetch(API_URL + "/api/chat", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${session.access_token}`
+          "Authorization": "Bearer " + session.access_token
         },
         body: JSON.stringify({
           messages: nextMessages
