@@ -634,7 +634,7 @@ const plainText = text
             overflowY: "auto",
             background: dark ? "#151722" : "#ffffff",
             color: dark ? "#f5f5f7" : "#171923",
-            border: `1px solid ${dark ? "#343849" : "#e4e5eb"}`,
+            border: "1px solid " + (dark ? "#343849" : "#e4e5eb"),
             borderRadius: 22,
             padding: 24,
             boxSizing: "border-box"
