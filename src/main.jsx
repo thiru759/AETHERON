@@ -321,14 +321,14 @@ function App() {
     window.speechSynthesis.cancel();
 
     // Remove Markdown/LaTeX markers so the spoken response sounds more natural.
-    const plainText = text
-  .replace(/```[\s\S]*?```/g, " Code block omitted. ")
-  .replace(/\$\$([\s\S]*?)\$\$/g, "$1")
-  .replace(/\$([^$]+)\$/g, "$1")
-  .replace(/!\[.*?\]\(.*?\)/g, "")
-  .replace(/\[([^\]]+)\]\(.*?\)/g, "$1")
-  .replace(/[#*_`>]/g, "")
-  .replace(/\s+/g, " ")
+    
+const plainText = text
+  .split("```").join(" Code block omitted. ")
+  .split("$$").join("")
+  .split("$").join("")
+  .replaceAll(/!\[.*?\]\(.*?\)/g, "")
+  .replaceAll(/[#*_`>]/g, "")
+  .replaceAll(/\s+/g, " ")
   .trim();
 
     const utterance = new SpeechSynthesisUtterance(plainText);
