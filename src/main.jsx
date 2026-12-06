@@ -737,7 +737,7 @@ const plainText = text
                   style={{
                     border: plan.featured
                       ? "1px solid #9b7cff"
-                      : `1px solid ${dark ? "#363b4c" : "#e3e4eb"}`,
+                      : "1px solid " + (dark ? "#363b4c" : "#e3e4eb"),
                     background: plan.featured
                       ? (dark ? "#211d35" : "#f6f2ff")
                       : (dark ? "#1b1f2b" : "#fafafd"),
