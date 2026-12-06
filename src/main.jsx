@@ -855,7 +855,7 @@ const plainText = text
       )}
 
       {/* SIDEBAR */}
-      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
+     <aside className={"sidebar " + (sidebarOpen ? "sidebar-open" : "")}>
         <div className="brand-row">
           <div className="brand-icon">
             <Bot size={21} />
