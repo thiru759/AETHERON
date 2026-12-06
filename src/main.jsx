@@ -1005,9 +1005,10 @@ const plainText = text
 
         {/* CONVERSATION */}
         <section
-          className={`conversation ${
-            activeChat?.messages.length <= 1 ? "welcome-view" : ""
-          }`}
+         className={"conversation " + (
+  activeChat?.messages.length <= 1 ? "welcome-view" : ""
+)} 
+         
         >
           {activeChat?.messages.length <= 1 ? (
             <div className="welcome">
@@ -1052,7 +1053,7 @@ const plainText = text
               {activeChat?.messages.map((message, index) => (
                 <div
                   key={index}
-                  className={`message-row ${message.role}`}
+                  className={"message-row " + message.role}
                 >
                   {message.role === "assistant" && (
                     <div className="message-avatar">
